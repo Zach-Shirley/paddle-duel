@@ -1,0 +1,14 @@
+@import './base.css';
+:root { --bg: #07040f; --a1: #ff3df0; --a2: #3de6ff; --accent: #9b5cff; }
+html, body { overflow: hidden; height: 100%; touch-action: none; }
+body { background: var(--bg); }
+.panel { box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6), 0 0 80px rgba(155, 92, 255, 0.28); }
+#scene { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
+.hud { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; z-index: 5; }
+.hud[hidden] { display: none; }
+.btn-sm { cursor: pointer; font-size: 13px; pointer-events: auto; padding: 7px 14px; }
+.info { font-size: 12px; color: var(--muted); padding: 7px 14px; }
+.hint { position: fixed; left: 50%; bottom: 16%; transform: translateX(-50%); z-index: 4; padding: 8px 16px; border-radius: 999px; background: var(--glass); border: 1px solid var(--line); font-weight: 800; font-size: 14px; pointer-events: none; animation: fadeout 5s forwards; }
+.hint[hidden] { display: none; }
+@keyframes fadeout { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+.banner { text-shadow: 0 0 22px rgba(255, 61, 240, 0.9), 0 2px 0 #12082e; }
