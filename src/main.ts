@@ -85,7 +85,7 @@ canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointerca
 window.addEventListener('keydown', e => {
   if (['ArrowUp', 'ArrowDown', ' '].includes(e.key)) e.preventDefault();
   keys.add(e.key.toLowerCase());
-  if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') { if (!$('how').hidden) { $('how').hidden = true; return; } if (running && !ended && $('menu').hidden) togglePause(); else if (!$('menu').hidden && running && !ended) { $('menu').hidden = true; paused = false; } }
+  if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') { if (!$('how').hidden) { $('how').hidden = true; return; } if (running && !ended && $('menu').hidden) togglePause(); else if (!$('menu').hidden && running && !ended) { $('menu').hidden = true; paused = true; $('paused').hidden = false; } }
   if (running && !paused && !ended) { sim.paddles[0].target = null; if (settings.mode === 'two') sim.paddles[1].target = null; $('hint').hidden = true; }
 });
 window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
