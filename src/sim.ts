@@ -74,7 +74,7 @@ export function step(s: Sim, dt: number, rnd: () => number = Math.random, speeds
     }
   }
   // goals
-  if (b.x < -BALL_R * 2 || b.x > W + BALL_R * 2) {
+  if (b.x < -BALL_R || b.x > W + BALL_R) {
     const scorer = b.x > W / 2 ? 0 : 1;
     s.score[scorer]++; s.events.push(`score${scorer}`);
     if (s.score[scorer] >= s.target) { s.over = true; s.winner = scorer as 0 | 1; s.events.push('win'); return; }
