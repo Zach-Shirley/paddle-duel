@@ -1,10 +1,11 @@
 import './style.css';
-import { W, H, PADDLE_W, PADDLE_H, PADDLE_X, BALL_R, newSim, step, drain, newBot, botThink, botSpeed, type Sim, type Level, type BotState } from './sim';
+import { W, H, WALL_X, PADDLE_W, PADDLE_H, PADDLE_X, BALL_R, newSim, step, drain, newBot, botThink, botSpeed, type Sim, type Level, type BotState } from './sim';
 import { play, unlock, getPrefs, setMusic, setSfx } from './audio-game';
 
-type Mode = 'bot' | 'two';
+type Mode = 'bot' | 'two' | 'rally';
 interface Settings { mode: Mode; level: Level; target: number; orbs: boolean }
-const SKEY = 'afterglow.settings', RKEY = 'afterglow.record';
+const SKEY = 'afterglow.settings', RKEY = 'afterglow.record', RALLYKEY = 'afterglow.rallybest';
+const rallyBest = () => Number(localStorage.getItem(RALLYKEY)) || 0;
 const settings: Settings = { mode: 'bot', level: 'medium', target: 7, orbs: false, ...JSON.parse(localStorage.getItem(SKEY) || '{}') };
 const record: Record<string, { w: number; l: number }> = JSON.parse(localStorage.getItem(RKEY) || '{}');
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -41,13 +42,13 @@ const COLORS = ['#ff3df0', '#3de6ff'];
 function banner(text: string, color = '#fff') { const b = $('banner'); b.textContent = text; b.style.color = color; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
 
 function startMatch() {
-  sim = newSim(settings.target, Math.random() < 0.5 ? 1 : -1, settings.orbs);
+  sim = settings.mode === 'rally' ? newSim(1, 1, false, true) : newSim(settings.target, Math.random() < 0.5 ? 1 : -1, settings.orbs, false);
   bot = settings.mode === 'bot' ? newBot(settings.level) : null;
   trail.length = 0; ptrail[0].length = 0; ptrail[1].length = 0; particles = []; shake = 0; ended = false; paused = false; running = true; acc = 0; ready = 1;
   $('hud').hidden = false; $('menu').hidden = true; $('paused').hidden = true; $('over').hidden = true;
-  $('info').textContent = settings.mode === 'bot' ? `vs ${settings.level} bot · first to ${settings.target}${settings.orbs ? ' · orbs' : ''}` : `2 players · first to ${settings.target}`;
+  $('info').textContent = settings.mode === 'rally' ? `Rally · best ${rallyBest()}` : settings.mode === 'bot' ? `vs ${settings.level} bot · first to ${settings.target}${settings.orbs ? ' · orbs' : ''}` : `2 players · first to ${settings.target}`;
   if (settings.mode === 'two' ? false : false) void 0;
-  const h = $('hint'); h.hidden = false; h.textContent = settings.mode === 'bot' ? 'Drag, or use W / S' : 'Left: W/S or drag left half · Right: ↑/↓ or drag right half';
+  const h = $('hint'); h.hidden = false; h.textContent = settings.mode !== 'two' ? 'Drag, or use W / S' : 'Left: W/S or drag left half · Right: ↑/↓ or drag right half';
   h.style.animation = 'none'; void h.offsetWidth; h.style.animation = '';
 }
 
@@ -66,7 +67,7 @@ canvas.addEventListener('pointerdown', e => {
   unlock();
   if (!running || paused) return;
   const [lx, ly] = toLogical(e.clientX, e.clientY);
-  const side: 0 | 1 = settings.mode === 'bot' ? 0 : lx < W / 2 ? 0 : 1;
+  const side: 0 | 1 = settings.mode !== 'two' ? 0 : lx < W / 2 ? 0 : 1;
   pointers.set(e.pointerId, side); canvas.setPointerCapture(e.pointerId);
   sim.paddles[side].target = ly; $('hint').hidden = true;
 });
@@ -76,7 +77,7 @@ canvas.addEventListener('pointermove', e => {
   const [lx, ly] = toLogical(e.clientX, e.clientY);
   if (side !== undefined) { sim.paddles[side].target = ly; return; }
   // mouse hover: moves the paddle on the pointer's side (or the human's in bot mode)
-  const s: 0 | 1 = settings.mode === 'bot' ? 0 : lx < W / 2 ? 0 : 1;
+  const s: 0 | 1 = settings.mode !== 'two' ? 0 : lx < W / 2 ? 0 : 1;
   sim.paddles[s].target = ly;
 });
 const endPtr = (e: PointerEvent) => { pointers.delete(e.pointerId); };
@@ -92,7 +93,7 @@ window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
 window.addEventListener('blur', () => { keys.clear(); if (running && !ended && !paused) togglePause(); });
 function applyKeys() {
   const up = (k: string[]) => k.some(x => keys.has(x)), dn = (k: string[]) => k.some(x => keys.has(x));
-  if (settings.mode === 'bot') {
+  if (settings.mode !== 'two') {
     const d = (up(['w', 'arrowup']) ? -1 : 0) + (dn(['s', 'arrowdown']) ? 1 : 0);
     if (d !== 0) { sim.paddles[0].target = null; sim.paddles[0].dir = d; } else sim.paddles[0].dir = 0;
   } else {
@@ -127,7 +128,9 @@ function handleEvents() {
     if (ev === 'hit0' || ev === 'hit1') {
       const i = ev === 'hit0' ? 0 : 1;
       play(b.speed > 900 ? 'hitfast' : 'hit', Math.min(60, b.hits * 4)); burst(b.x, b.y, COLORS[i], 12, 260); shake = Math.max(shake, 3 + b.hits * 0.25);
-    } else if (ev === 'orbspawn') { play('orb'); }
+    } else if (ev === 'wallhit') { play('wall'); burst(b.x, b.y, COLORS[1], 10, 220); shake = Math.max(shake, 2); }
+    else if (ev === 'rallyend') { play('lose'); burst(0, b.y, COLORS[0], 40, 420); shake = 14; flash = 0.35; flashColor = COLORS[0]; ended = true; endMatch(); }
+    else if (ev === 'orbspawn') { play('orb'); }
     else if (ev.startsWith('orb')) { play('pick'); burst(b.x, b.y, ev === 'orbsmall' ? '#ff7d7d' : ev === 'orbslow' ? '#7dd3ff' : '#7dffb0', 26, 320); banner(ev === 'orbbig' ? 'Bigger paddle!' : ev === 'orbsmall' ? 'Shrunk the other side!' : 'Slow ball', '#ffffff'); }
     else if (ev === 'wall') { play('wall'); burst(b.x, b.y, '#ffffff', 5, 140); }
     else if (ev === 'score0' || ev === 'score1') {
@@ -142,6 +145,15 @@ function handleEvents() {
   }
 }
 function endMatch() {
+  if (settings.mode === 'rally') {
+    const score = sim.rallies, prev = rallyBest(), fresh = score > prev;
+    if (fresh) localStorage.setItem(RALLYKEY, String(score));
+    $('over-title').textContent = fresh && score > 0 ? 'New best!' : 'Run over';
+    $('over-sub').textContent = `${score} return${score === 1 ? '' : 's'} · best ${Math.max(score, prev)}`;
+    if (fresh && score > 0) play('win');
+    setTimeout(() => { $('over').hidden = false; ($('again') as HTMLElement).focus(); }, 900);
+    return;
+  }
   const w = sim.winner!;
   let title: string, sub: string;
   if (settings.mode === 'bot') {
@@ -168,6 +180,7 @@ function frame(now: number) {
       if (bot) botThink(sim, bot, 1, DT);
       step(sim, DT, Math.random, [1500, bot ? botSpeed(bot) : 1500]);
       handleEvents();
+      if (settings.mode === 'rally' && !ended) $('info').textContent = `Rally ${sim.rallies} · best ${Math.max(rallyBest(), sim.rallies)}`;
       if (!ended || sim.over) { /* keep trails flowing */ }
       trail.push({ x: sim.ball.x, y: sim.ball.y, t: sim.time });
       for (const i of [0, 1] as const) if (guard % 2 === 0) ptrail[i].push({ y: sim.paddles[i].y, t: sim.time });
@@ -217,19 +230,23 @@ function draw(t: number) {
   // big scores (drawn in the field, rotated with it, so counter-rotate for portrait)
   ctx.save();
   ctx.font = '800 220px ui-rounded, "Segoe UI", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for (const i of [0, 1] as const) {
-    ctx.save(); ctx.translate(i === 0 ? W * 0.25 : W * 0.75, H / 2); if (v.portrait) ctx.rotate(Math.PI / 2);
+  for (const i of (sim.rally ? [0] : [0, 1]) as (0 | 1)[]) {
+    ctx.save(); ctx.translate(sim.rally ? W * 0.5 : i === 0 ? W * 0.25 : W * 0.75, H / 2); if (v.portrait) ctx.rotate(Math.PI / 2);
     ctx.fillStyle = i === 0 ? 'rgba(255,61,240,0.16)' : 'rgba(61,230,255,0.16)';
-    ctx.fillText(String(sim.score[i]), 0, 0); ctx.restore();
+    ctx.fillText(String(sim.rally ? sim.rallies : sim.score[i]), 0, 0); ctx.restore();
   }
   ctx.restore();
+  if (sim.rally) {
+    ctx.save(); ctx.shadowColor = COLORS[1]; ctx.shadowBlur = 24; ctx.fillStyle = COLORS[1]; ctx.beginPath(); ctx.roundRect(WALL_X, 14, 14, H - 28, 7); ctx.fill(); ctx.restore();
+  } else {
   // centre line
   ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.setLineDash([16, 18]); ctx.lineWidth = 4; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(W / 2, 20); ctx.lineTo(W / 2, H - 20); ctx.stroke(); ctx.setLineDash([]);
+  }
 
   ctx.globalCompositeOperation = 'lighter';
   // paddle afterglow
-  for (const i of [0, 1] as const) {
+  for (const i of (sim.rally ? [0] : [0, 1]) as (0 | 1)[]) {
     const px = PADDLE_X[i];
     for (const pt of ptrail[i]) {
       const a = Math.max(0, 1 - (sim.time - pt.t) / 0.3) * 0.22;
@@ -245,7 +262,7 @@ function draw(t: number) {
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   // paddles
-  for (const i of [0, 1] as const) {
+  for (const i of (sim.rally ? [0] : [0, 1]) as (0 | 1)[]) {
     const p = sim.paddles[i];
     glowRect(PADDLE_X[i] - PADDLE_W / 2, p.y - p.h / 2, PADDLE_W, p.h, 8, p.fxKind ? (p.fxKind === 'big' ? '#7dffb0' : '#ff7d7d') : COLORS[i]);
     ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.roundRect(PADDLE_X[i] - PADDLE_W / 2 + 3, p.y - p.h / 2 + 6, 4, p.h - 12, 2); ctx.fill();
@@ -290,8 +307,9 @@ const syncs = [seg('seg-mode', 'mode'), seg('seg-level', 'level'), seg('seg-targ
 function refreshMenu() {
   syncs.forEach(f => f());
   $('level-wrap').hidden = settings.mode !== 'bot';
+  $('target-wrap').hidden = settings.mode === 'rally'; $('orbs-wrap').hidden = settings.mode === 'rally';
   const r = record[settings.level];
-  $('records').textContent = settings.mode === 'bot' ? (r ? `Vs ${settings.level} bot: ${r.w} won · ${r.l} lost` : 'No matches against this bot yet.') : 'Two players share one screen.';
+  $('records').textContent = settings.mode === 'rally' ? `Rally best: ${rallyBest()} returns` : settings.mode === 'bot' ? (r ? `Vs ${settings.level} bot: ${r.w} won · ${r.l} lost` : 'No matches against this bot yet.') : 'Two players share one screen.';
   const pr = getPrefs(); $('music').setAttribute('aria-pressed', String(pr.music)); $('sfx').setAttribute('aria-pressed', String(pr.sfx));
   $('play').textContent = running && !ended ? 'New match with these settings' : 'Play';
   localStorage.setItem(SKEY, JSON.stringify(settings));

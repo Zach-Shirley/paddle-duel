@@ -12,6 +12,7 @@ export interface Sim {
   serveTimer: number; serveDir: 1 | -1; over: boolean; winner: 0 | 1 | null; target: number; rallies: number; longest: number;
   events: string[];                   // 'wall' | 'hit0' | 'hit1' | 'score0' | 'score1' | 'serve' | 'win'
   time: number;
+  rally: boolean;                     // solo mode: right side is a wall, a miss ends the run
   orbsOn: boolean; orb: Orb | null; orbTimer: number; lastHit: 0 | 1 | null;
 }
 export type OrbKind = 'big' | 'small' | 'slow';
@@ -20,11 +21,12 @@ export const ORB_R = 24, FX_TIME = 8;
 export interface BotState { level: Level; timer: number; aim: number; err: number }
 
 export const newPaddle = (): Paddle => ({ y: H / 2, vy: 0, target: null, dir: 0, h: PADDLE_H, fx: 0, fxKind: null });
-export function newSim(target = 7, serveDir: 1 | -1 = 1, orbsOn = false): Sim {
+export const WALL_X = W - 30;         // rally-mode wall face
+export function newSim(target = 7, serveDir: 1 | -1 = 1, orbsOn = false, rally = false): Sim {
   return {
     ball: { x: W / 2, y: H / 2, vx: 0, vy: 0, speed: START_SPEED, hits: 0 },
     paddles: [newPaddle(), newPaddle()], score: [0, 0], serveTimer: 1.0, serveDir, over: false, winner: null, target, rallies: 0, longest: 0, events: [], time: 0,
-    orbsOn, orb: null, orbTimer: 5, lastHit: null,
+    rally, orbsOn: rally ? false : orbsOn, orb: null, orbTimer: 5, lastHit: null,
   };
 }
 export const drain = (s: Sim) => { const e = s.events; s.events = []; return e; };
@@ -80,8 +82,10 @@ export function step(s: Sim, dt: number, rnd: () => number = Math.random, speeds
   // walls
   if (b.y < BALL_R) { b.y = BALL_R; b.vy = Math.abs(b.vy); s.events.push('wall'); }
   if (b.y > H - BALL_R) { b.y = H - BALL_R; b.vy = -Math.abs(b.vy); s.events.push('wall'); }
+  // rally wall
+  if (s.rally && b.vx > 0 && b.x + BALL_R >= WALL_X) { b.x = WALL_X - BALL_R; b.vx = -Math.abs(b.vx); s.events.push('wallhit'); }
   // paddles
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < (s.rally ? 1 : 2); i++) {
     const p = s.paddles[i], px = PADDLE_X[i];
     const movingToward = i === 0 ? b.vx < 0 : b.vx > 0;
     if (!movingToward) continue;
@@ -99,6 +103,11 @@ export function step(s: Sim, dt: number, rnd: () => number = Math.random, speeds
       s.lastHit = i as 0 | 1;
       s.events.push(`hit${i}`);
     }
+  }
+  // rally: a miss ends the run (score = s.rallies)
+  if (s.rally) {
+    if (b.x < -BALL_R) { s.over = true; s.winner = null; s.events.push('rallyend'); }
+    return;
   }
   // goals
   if (b.x < -BALL_R || b.x > W + BALL_R) {

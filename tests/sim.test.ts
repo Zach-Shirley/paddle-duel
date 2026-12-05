@@ -90,3 +90,24 @@ describe('surge orbs', () => {
     expect(s.orb).toBeNull();
   });
 });
+
+describe('rally mode', () => {
+  it('the wall reflects the ball back toward the player', () => {
+    const s = newSim(7, 1, false, true); const rnd = seeded(3);
+    s.serveTimer = 0; s.ball.x = 900; s.ball.y = 300; s.ball.vx = 520; s.ball.vy = 0;
+    for (let i = 0; i < 60 && s.ball.vx > 0; i++) step(s, DT, rnd);
+    expect(s.ball.vx).toBeLessThan(0); expect(s.events).toContain('wallhit'); expect(s.over).toBe(false);
+  });
+  it('each return counts and speeds the ball up', () => {
+    const s = newSim(7, 1, false, true); const rnd = seeded(4);
+    s.serveTimer = 0; s.ball.x = 200; s.ball.y = 300; s.ball.vx = -520; s.ball.vy = 0; s.ball.speed = 520; s.paddles[0].y = 300;
+    for (let i = 0; i < 300 && s.rallies === 0; i++) step(s, DT, rnd);
+    expect(s.rallies).toBe(1); expect(s.ball.speed).toBeGreaterThan(520); expect(s.ball.vx).toBeGreaterThan(0);
+  });
+  it('a miss ends the run and keeps the score', () => {
+    const s = newSim(7, 1, false, true); const rnd = seeded(5);
+    s.serveTimer = 0; s.rallies = 4; s.ball.x = 200; s.ball.y = 100; s.ball.vx = -520; s.ball.vy = 0; s.paddles[0].y = 500;
+    for (let i = 0; i < 400 && !s.over; i++) step(s, DT, rnd);
+    expect(s.over).toBe(true); expect(s.rallies).toBe(4); expect(s.events).toContain('rallyend');
+  });
+});

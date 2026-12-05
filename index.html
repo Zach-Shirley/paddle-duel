@@ -29,6 +29,7 @@
         <div class="seg" id="seg-mode">
           <button type="button" data-v="bot" aria-pressed="true">vs Bot</button>
           <button type="button" data-v="two" aria-pressed="false">2 Players</button>
+          <button type="button" data-v="rally" aria-pressed="false">Rally</button>
         </div>
         <div id="level-wrap">
           <div class="label">Bot</div>
@@ -38,16 +39,20 @@
             <button type="button" data-v="hard" aria-pressed="false">Hard</button>
           </div>
         </div>
+        <div id="target-wrap">
         <div class="label">First to</div>
         <div class="seg" id="seg-target">
           <button type="button" data-v="5" aria-pressed="false">5</button>
           <button type="button" data-v="7" aria-pressed="true">7</button>
           <button type="button" data-v="11" aria-pressed="false">11</button>
         </div>
+        </div>
+        <div id="orbs-wrap">
         <div class="label">Surge orbs</div>
         <div class="seg" id="seg-orbs">
           <button type="button" data-v="false" aria-pressed="true">Off</button>
           <button type="button" data-v="true" aria-pressed="false">On</button>
+        </div>
         </div>
         <button class="btn primary" id="play" type="button">Play</button>
         <button class="btn" id="how-btn" type="button">Controls</button>
@@ -64,6 +69,7 @@
         <h2>Controls</h2>
         <ol class="how">
           <li><b>vs Bot:</b> W / S or ↑ / ↓ to move, or drag with a finger or the mouse anywhere on the field.</li>
+          <li><b>Rally:</b> solo. Return the ball off the wall as many times as you can; every return speeds it up and a miss ends the run. Controls as vs Bot.</li>
           <li><b>2 Players, one keyboard:</b> left paddle W / S, right paddle ↑ / ↓.</li>
           <li><b>2 Players, one touchscreen:</b> each player drags a finger on their half of the field.</li>
           <li>Hit the ball with the edge of your paddle to send it at a sharper angle. Each hit makes the ball a little faster.</li>
