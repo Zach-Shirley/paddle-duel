@@ -70,3 +70,23 @@ describe('bots', () => {
   });
   it('constants', () => { expect(W).toBe(1000); });
 });
+
+import { newSim as mk, step as stp, ORB_R } from '../src/sim';
+describe('surge orbs', () => {
+  it('spawns, and a hit ball grows its hitter\'s paddle', () => {
+    const s = mk(7, 1, true); const rnd = () => 0.5;
+    for (let i = 0; i < 120 * 8 && !s.orb; i++) stp(s, 1 / 120, rnd);
+    expect(s.orb).not.toBeNull();
+    s.orb!.kind = 'big'; s.lastHit = 0; s.ball.x = s.orb!.x; s.ball.y = s.orb!.y; s.ball.vx = 1; s.ball.vy = 0;
+    stp(s, 1 / 120, rnd);
+    expect(s.orb).toBeNull(); expect(s.paddles[0].fxKind).toBe('big');
+    for (let i = 0; i < 60; i++) stp(s, 1 / 120, rnd);
+    expect(s.paddles[0].h).toBeGreaterThan(110);
+    void ORB_R;
+  });
+  it('stays off when disabled', () => {
+    const s = mk(7, 1, false);
+    for (let i = 0; i < 120 * 20; i++) stp(s, 1 / 120);
+    expect(s.orb).toBeNull();
+  });
+});

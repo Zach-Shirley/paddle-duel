@@ -12,3 +12,5 @@ body { background: var(--bg); }
 .hint[hidden] { display: none; }
 @keyframes fadeout { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
 .banner { text-shadow: 0 0 22px rgba(255, 61, 240, 0.9), 0 2px 0 #12082e; }
+#pause { background: rgba(20, 10, 44, 0.88); border-color: rgba(255, 255, 255, 0.55); color: #fff; box-shadow: 0 0 18px rgba(155, 92, 255, 0.5); }
+#pause:hover, #pause:focus-visible { background: rgba(60, 30, 120, 0.95); border-color: #fff; }

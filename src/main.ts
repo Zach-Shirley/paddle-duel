@@ -3,9 +3,9 @@ import { W, H, PADDLE_W, PADDLE_H, PADDLE_X, BALL_R, newSim, step, drain, newBot
 import { play, unlock, getPrefs, setMusic, setSfx } from './audio-game';
 
 type Mode = 'bot' | 'two';
-interface Settings { mode: Mode; level: Level; target: number }
+interface Settings { mode: Mode; level: Level; target: number; orbs: boolean }
 const SKEY = 'afterglow.settings', RKEY = 'afterglow.record';
-const settings: Settings = { mode: 'bot', level: 'medium', target: 7, ...JSON.parse(localStorage.getItem(SKEY) || '{}') };
+const settings: Settings = { mode: 'bot', level: 'medium', target: 7, orbs: false, ...JSON.parse(localStorage.getItem(SKEY) || '{}') };
 const record: Record<string, { w: number; l: number }> = JSON.parse(localStorage.getItem(RKEY) || '{}');
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -41,11 +41,11 @@ const COLORS = ['#ff3df0', '#3de6ff'];
 function banner(text: string, color = '#fff') { const b = $('banner'); b.textContent = text; b.style.color = color; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
 
 function startMatch() {
-  sim = newSim(settings.target, Math.random() < 0.5 ? 1 : -1);
+  sim = newSim(settings.target, Math.random() < 0.5 ? 1 : -1, settings.orbs);
   bot = settings.mode === 'bot' ? newBot(settings.level) : null;
   trail.length = 0; ptrail[0].length = 0; ptrail[1].length = 0; particles = []; shake = 0; ended = false; paused = false; running = true; acc = 0; ready = 1;
   $('hud').hidden = false; $('menu').hidden = true; $('paused').hidden = true; $('over').hidden = true;
-  $('info').textContent = settings.mode === 'bot' ? `vs ${settings.level} bot · first to ${settings.target}` : `2 players · first to ${settings.target}`;
+  $('info').textContent = settings.mode === 'bot' ? `vs ${settings.level} bot · first to ${settings.target}${settings.orbs ? ' · orbs' : ''}` : `2 players · first to ${settings.target}`;
   if (settings.mode === 'two' ? false : false) void 0;
   const h = $('hint'); h.hidden = false; h.textContent = settings.mode === 'bot' ? 'Drag, or use W / S' : 'Left: W/S or drag left half · Right: ↑/↓ or drag right half';
   h.style.animation = 'none'; void h.offsetWidth; h.style.animation = '';
@@ -127,7 +127,9 @@ function handleEvents() {
     if (ev === 'hit0' || ev === 'hit1') {
       const i = ev === 'hit0' ? 0 : 1;
       play(b.speed > 900 ? 'hitfast' : 'hit', Math.min(60, b.hits * 4)); burst(b.x, b.y, COLORS[i], 12, 260); shake = Math.max(shake, 3 + b.hits * 0.25);
-    } else if (ev === 'wall') { play('wall'); burst(b.x, b.y, '#ffffff', 5, 140); }
+    } else if (ev === 'orbspawn') { play('orb'); }
+    else if (ev.startsWith('orb')) { play('pick'); burst(b.x, b.y, ev === 'orbsmall' ? '#ff7d7d' : ev === 'orbslow' ? '#7dd3ff' : '#7dffb0', 26, 320); banner(ev === 'orbbig' ? 'Bigger paddle!' : ev === 'orbsmall' ? 'Shrunk the other side!' : 'Slow ball', '#ffffff'); }
+    else if (ev === 'wall') { play('wall'); burst(b.x, b.y, '#ffffff', 5, 140); }
     else if (ev === 'score0' || ev === 'score1') {
       const i = ev === 'score0' ? 0 : 1;
       const humanScored = settings.mode === 'bot' ? i === 0 : true;
@@ -232,7 +234,7 @@ function draw(t: number) {
     for (const pt of ptrail[i]) {
       const a = Math.max(0, 1 - (sim.time - pt.t) / 0.3) * 0.22;
       ctx.fillStyle = COLORS[i]; ctx.globalAlpha = a;
-      ctx.beginPath(); ctx.roundRect(px - PADDLE_W / 2 + (i === 0 ? -8 : 8) * (1 - a * 4), pt.y - PADDLE_H / 2, PADDLE_W, PADDLE_H, 8); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(px - PADDLE_W / 2 + (i === 0 ? -8 : 8) * (1 - a * 4), pt.y - sim.paddles[i].h / 2, PADDLE_W, sim.paddles[i].h, 8); ctx.fill();
     }
   }
   // ball trail
@@ -245,8 +247,18 @@ function draw(t: number) {
   // paddles
   for (const i of [0, 1] as const) {
     const p = sim.paddles[i];
-    glowRect(PADDLE_X[i] - PADDLE_W / 2, p.y - PADDLE_H / 2, PADDLE_W, PADDLE_H, 8, COLORS[i]);
-    ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.roundRect(PADDLE_X[i] - PADDLE_W / 2 + 3, p.y - PADDLE_H / 2 + 6, 4, PADDLE_H - 12, 2); ctx.fill();
+    glowRect(PADDLE_X[i] - PADDLE_W / 2, p.y - p.h / 2, PADDLE_W, p.h, 8, p.fxKind ? (p.fxKind === 'big' ? '#7dffb0' : '#ff7d7d') : COLORS[i]);
+    ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.roundRect(PADDLE_X[i] - PADDLE_W / 2 + 3, p.y - p.h / 2 + 6, 4, p.h - 12, 2); ctx.fill();
+  }
+  // surge orb
+  if (sim.orb) {
+    const o = sim.orb, col = o.kind === 'big' ? '#7dffb0' : o.kind === 'small' ? '#ff7d7d' : '#7dd3ff';
+    const pul = 1 + Math.sin(t * 6) * 0.12, fade = Math.min(1, o.life / 1.5);
+    ctx.save(); ctx.globalAlpha = fade; ctx.shadowColor = col; ctx.shadowBlur = 28; ctx.strokeStyle = col; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(o.x, o.y, 24 * pul, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = col; ctx.globalAlpha = fade * 0.35; ctx.beginPath(); ctx.arc(o.x, o.y, 18 * pul, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = fade; ctx.fillStyle = '#fff'; ctx.font = '800 20px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(o.kind === 'big' ? '+' : o.kind === 'small' ? '−' : '◔', o.x, o.y + 1); ctx.restore();
   }
   // ball
   const b = sim.ball;
@@ -274,7 +286,7 @@ function seg(id: string, key: keyof Settings, parse: (v: string) => unknown = v 
   el.addEventListener('click', e => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; (settings as unknown as Record<string, unknown>)[key] = parse(b.dataset.v!); play('click'); refreshMenu(); });
   return sync;
 }
-const syncs = [seg('seg-mode', 'mode'), seg('seg-level', 'level'), seg('seg-target', 'target', Number)];
+const syncs = [seg('seg-mode', 'mode'), seg('seg-level', 'level'), seg('seg-target', 'target', Number), seg('seg-orbs', 'orbs', v => v === 'true')];
 function refreshMenu() {
   syncs.forEach(f => f());
   $('level-wrap').hidden = settings.mode !== 'bot';

@@ -8,7 +8,7 @@ initAudio('afterglow', {
   wave: 'sawtooth',
   vol: 0.2,
 });
-export type Fx = 'hit' | 'hitfast' | 'wall' | 'score' | 'lose' | 'win' | 'serve' | 'click';
+export type Fx = 'hit' | 'hitfast' | 'wall' | 'score' | 'lose' | 'win' | 'serve' | 'click' | 'orb' | 'pick';
 export function play(k: Fx, pitch = 0) {
   sfx(t => {
     switch (k) {
@@ -19,6 +19,8 @@ export function play(k: Fx, pitch = 0) {
       case 'lose': [60, 56, 52].forEach((m, i) => tone(t + i * 0.1, mtof(m), 0.1, 0.4, 'sawtooth')); break;
       case 'win': [64, 67, 71, 76, 79, 83].forEach((m, i) => tone(t + i * 0.09, mtof(m), 0.1, 0.6, 'triangle')); break;
       case 'serve': tone(t, 300, 0.05, 0.08, 'sine', 600); break;
+      case 'orb': tone(t, 880, 0.06, 0.12, 'sine', 1320); tone(t + 0.08, 1320, 0.05, 0.12, 'sine'); break;
+      case 'pick': [72, 76, 79, 84].forEach((m, i) => tone(t + i * 0.05, mtof(m), 0.09, 0.25, 'triangle')); break;
       case 'click': tone(t, 880, 0.05, 0.05, 'sine'); break;
     }
   });
