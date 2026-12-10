@@ -86,7 +86,7 @@ canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointerca
 window.addEventListener('keydown', e => {
   if (['ArrowUp', 'ArrowDown', ' '].includes(e.key)) e.preventDefault();
   keys.add(e.key.toLowerCase());
-  if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') { if (!$('how').hidden) { $('how').hidden = true; return; } if (running && !ended && $('menu').hidden) togglePause(); else if (!$('menu').hidden && running && !ended) { $('menu').hidden = true; paused = true; $('paused').hidden = false; } }
+  if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') { if (!$('how').hidden) { $('how').hidden = true; return; } if (running && !ended && $('menu').hidden) togglePause(); else if (!$('menu').hidden && running && !ended) { restoreMatchSettings(); $('menu').hidden = true; paused = true; $('paused').hidden = false; } }
   if (running && !paused && !ended) { sim.paddles[0].target = null; if (settings.mode === 'two') sim.paddles[1].target = null; $('hint').hidden = true; }
 });
 window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
@@ -311,11 +311,18 @@ function refreshMenu() {
   const r = record[settings.level];
   $('records').textContent = settings.mode === 'rally' ? `Rally best: ${rallyBest()} returns` : settings.mode === 'bot' ? (r ? `Vs ${settings.level} bot: ${r.w} won · ${r.l} lost` : 'No matches against this bot yet.') : 'Two players share one screen.';
   const pr = getPrefs(); $('music').setAttribute('aria-pressed', String(pr.music)); $('sfx').setAttribute('aria-pressed', String(pr.sfx));
-  $('play').textContent = running && !ended ? 'New match with these settings' : 'Play';
+  const live = running && !ended;
+  $('menu-resume').hidden = !live;
+  $('play').textContent = live ? 'New match with these settings' : 'Play';
+  $('play').classList.toggle('primary', !live);
   localStorage.setItem(SKEY, JSON.stringify(settings));
 }
-function openMenu() { if (running && !ended) paused = true; refreshMenu(); $('menu').hidden = false; $('hud').hidden = !running; ($('play') as HTMLElement).focus(); }
-$('play').addEventListener('click', () => { unlock(); play('click'); startMatch(); localStorage.setItem('afterglow.seenHow', '1'); });
+let snapshot: Settings | null = null;
+/** Going back to a match restores the settings it was started with. */
+function restoreMatchSettings() { if (snapshot) { Object.assign(settings, snapshot); snapshot = null; localStorage.setItem(SKEY, JSON.stringify(settings)); } }
+function openMenu() { if (running && !ended) { paused = true; snapshot = { ...settings }; } refreshMenu(); $('menu').hidden = false; $('hud').hidden = !running; ($(running && !ended ? 'menu-resume' : 'play') as HTMLElement).focus(); }
+$('menu-resume').addEventListener('click', () => { restoreMatchSettings(); unlock(); play('click'); $('menu').hidden = true; $('hud').hidden = false; paused = true; togglePause(); });
+$('play').addEventListener('click', () => { snapshot = null; unlock(); play('click'); startMatch(); localStorage.setItem('afterglow.seenHow', '1'); });
 $('how-btn').addEventListener('click', () => { $('how').hidden = false; });
 $('how-close').addEventListener('click', () => { $('how').hidden = true; });
 $('music').addEventListener('click', () => { unlock(); setMusic(!getPrefs().music); refreshMenu(); });
